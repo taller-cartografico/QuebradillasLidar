@@ -95,6 +95,10 @@ const els = {
   boundaryWidthOut: document.getElementById('boundary-width-out'),
   terrainOn: document.getElementById('terrain-on'),
   tintOn: document.getElementById('tint-on'),
+  modelGroup: document.getElementById('model-group'),
+  modelDtm: document.getElementById('model-dtm'),
+  modelDsm: document.getElementById('model-dsm'),
+  modelNote: document.getElementById('model-note'),
   legend: document.getElementById('legend'),
   legendBar: document.getElementById('legend-bar'),
   legendMax: document.getElementById('legend-max'),
@@ -338,20 +342,44 @@ async function fetchJson(url, hint) {
   return response.json();
 }
 
+/**
+ * Same as fetchJson, but a missing file means "this layer doesn't exist
+ * here" rather than a load failure. The digital surface model is only
+ * available where a DSM was actually flown; sites without one — Ciales, for
+ * instance — should render exactly as before, not error out.
+ */
+async function fetchJsonOptional(url) {
+  try {
+    const response = await fetch(url);
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
 async function init() {
   setProgress(0.02, 'reading metadata…');
-  const [meta, boundaryData, contourIndex, waterIndex] = await Promise.all([
+  const [meta, boundaryData, contourIndex, waterIndex, surfaceIndex] = await Promise.all([
     fetchJson('data/terrain.json', 'tools/prepare_data.py'),
     fetchJson('data/boundary.json', 'tools/prepare_data.py'),
     fetchJson('data/contours.json', 'tools/prepare_contours.py'),
     fetchJson('data/water.json', 'tools/prepare_water.py'),
+    fetchJsonOptional('data/surface.json'),
   ]);
 
   setProgress(0.08, 'loading heightmap…');
   const { texture: heightTexture, blob: heightBlob } = await loadHeightTexture(
     'data/terrain.png',
-    (p) => setProgress(0.08 + p * 0.74, `loading heightmap… ${Math.round(p * 100)}%`)
+    (p) => setProgress(0.08 + p * 0.7, `loading heightmap… ${Math.round(p * 100)}%`)
   );
+
+  let surfaceTexture = null;
+  if (surfaceIndex) {
+    setProgress(0.78, 'loading surface model…');
+    ({ texture: surfaceTexture } = await loadHeightTexture('data/surface.png', (p) => {
+      setProgress(0.78 + p * 0.06, `loading surface model… ${Math.round(p * 100)}%`);
+    }));
+  }
 
   setProgress(0.84, 'loading contours…');
   const contourBuffer = await (await fetchWithProgress('data/contours.bin', (p) => {
@@ -854,15 +882,15 @@ async function init() {
   });
 
   // --- hypsometric tint --------------------------------------------------
-  function buildLegend() {
+  function buildLegend(zMin, zMax) {
     const stops = CONFIG.hypsometric
       .map(([at, hex]) => `${hex} ${(at * 100).toFixed(1)}%`)
       .join(', ');
     els.legendBar.style.background = `linear-gradient(to top, ${stops})`;
     const feet = (metres) => Math.round(metres / contourIndex.footMeters).toLocaleString();
-    els.legendMax.textContent = feet(meta.zMax);
-    els.legendMid.textContent = feet((meta.zMin + meta.zMax) / 2);
-    els.legendMin.textContent = feet(meta.zMin);
+    els.legendMax.textContent = feet(zMax);
+    els.legendMid.textContent = feet((zMin + zMax) / 2);
+    els.legendMin.textContent = feet(zMin);
   }
 
   function updateTint() {
@@ -870,6 +898,14 @@ async function init() {
     uniforms.uTint.value = tinted ? 1 : 0;
     // Nothing to read the ramp against once the surface is hidden.
     els.legend.hidden = !(tinted && els.terrainOn.checked);
+    // The legend has to describe whichever model is actually on screen —
+    // applyModel refreshes it on a model switch, but turning the tint on
+    // afterwards needs its own refresh, or it keeps showing the range from
+    // the last time this ran.
+    if (tinted) {
+      const dsm = activeModel === 'dsm' && surfaceIndex;
+      buildLegend(dsm ? surfaceIndex.zMin : meta.zMin, dsm ? surfaceIndex.zMax : meta.zMax);
+    }
     for (const tier of contourTiers) {
       const style = CONFIG.contourStyle[tier.name] || CONFIG.contourStyle.fine;
       // Only while the tinted surface is actually behind them.
@@ -878,7 +914,47 @@ async function init() {
     }
   }
 
-  buildLegend();
+  // --- surface model (DTM / DSM) -----------------------------------------
+  // Both height sources sit on the exact same grid and mesh, so switching is
+  // just a texture + decode-range swap. uZMid stays fixed to the DTM's
+  // midpoint always — it is the vertical reference frame the whole scene
+  // (camera framing, contours, drainage, the boundary) is built in, so a
+  // DSM canopy correctly renders as sitting above the DTM ground rather than
+  // being re-centred around its own range.
+  let activeModel = 'dtm';
+
+  function applyModel(which) {
+    if (which === 'dsm' && !surfaceTexture) which = 'dtm';
+    activeModel = which;
+    const dsm = which === 'dsm';
+    const zMin = dsm ? surfaceIndex.zMin : meta.zMin;
+    const zMax = dsm ? surfaceIndex.zMax : meta.zMax;
+
+    uniforms.uHeight.value = dsm ? surfaceTexture : heightTexture;
+    uniforms.uZMin.value = zMin;
+    uniforms.uZRange.value = Math.max(zMax - zMin, 1e-6);
+
+    els.modelDtm.classList.toggle('active', !dsm);
+    els.modelDsm.classList.toggle('active', dsm);
+    els.modelDtm.setAttribute('aria-pressed', String(!dsm));
+    els.modelDsm.setAttribute('aria-pressed', String(dsm));
+
+    els.mElev.textContent = `${zMin.toFixed(0)} – ${zMax.toFixed(0)} m`;
+    els.modelNote.hidden = !dsm;
+    if (dsm) {
+      els.modelNote.textContent = `${(surfaceIndex.validFraction * 100).toFixed(0)}% of the tile — `
+        + `the DSM covers the surveyed parcel, not the full DTM extent`;
+    }
+    if (els.tintOn.checked) buildLegend(zMin, zMax);
+  }
+
+  if (surfaceTexture) {
+    els.modelGroup.hidden = false;
+    els.modelDtm.addEventListener('click', () => applyModel('dtm'));
+    els.modelDsm.addEventListener('click', () => applyModel('dsm'));
+  }
+
+  buildLegend(meta.zMin, meta.zMax);
 
   // --- cross-section tool -------------------------------------------------
   const profile = createProfileTool({
@@ -902,7 +978,6 @@ async function init() {
   const crsMatch = /PROJCS\["([^"]+)"/.exec(meta.crs || '');
   els.mExtent.textContent = `${Math.round(meta.widthMeters)} × ${Math.round(meta.heightMeters)} m`;
   els.mCell.textContent = `${meta.cellSizeX} m`;
-  els.mElev.textContent = `${meta.zMin.toFixed(0)} – ${meta.zMax.toFixed(0)} m`;
   els.mCrs.textContent = crsMatch ? crsMatch[1] : 'projected';
   els.mContour.textContent = `${contourIndex.intervalFeet} ft · ${contourIndex.levelCount} levels`;
   if (els.mParcel) els.mParcel.textContent = boundaryData.parcelLabel || `${boundaryData.ringCount} ring(s)`;
@@ -911,10 +986,13 @@ async function init() {
   window.quebradillas = {
     THREE, renderer, scene, camera, controls, mapCamera, mapControls,
     uniforms, terrain, overlays, boundary, contours, water, meta, contourIndex, waterIndex,
+    surfaceIndex, heightTexture, surfaceTexture,
     setMode: (next) => setMode(next),
+    setModel: (next) => applyModel(next),
   };
 
   // --- run ---------------------------------------------------------------
+  applyModel('dtm');
   applyRelief();
   updateContours();
   updateWater();

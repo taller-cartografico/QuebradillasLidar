@@ -1,0 +1,8 @@
+{
+  "label": "DSM \u2014 first-return surface (canopy, roofs, structures)",
+  "source": "DSM_Quebradillas.tif",
+  "sharesGridWith": "terrain.json",
+  "zMin": 3.6783089637756348,
+  "zMax": 134.3494415283203,
+  "validFraction": 0.1477247960126136
+}
