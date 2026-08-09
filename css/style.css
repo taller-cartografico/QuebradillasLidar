@@ -1,0 +1,561 @@
+:root {
+  --bg: #000000;
+  --ink: #e9edf2;
+  --ink-dim: #8b949e;
+  --line: rgba(255, 255, 255, 0.13);
+  --panel: rgba(10, 12, 14, 0.72);
+  --accent: #5ce1ff;
+  --font: ui-sans-serif, -apple-system, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+/* ---------- title ---------- */
+
+#titlebar {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  left: 20px;
+  pointer-events: none;
+  z-index: 3;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+}
+
+#titlebar h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+#titlebar h1 span { color: var(--ink-dim); margin: 0 2px; }
+
+#titlebar p {
+  margin: 5px 0 0;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--ink-dim);
+}
+
+/* ---------- control panel ---------- */
+
+#panel {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  right: 16px;
+  width: 232px;
+  z-index: 4;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  overflow: hidden;
+  /* The panel grew past the fold on shorter screens, putting the bottom groups
+     out of reach. Bound it to the viewport and scroll the body instead. */
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - max(32px, env(safe-area-inset-top) + 16px));
+}
+
+#panel-toggle { flex: none; }
+
+.panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+
+.panel-body::-webkit-scrollbar { width: 8px; }
+.panel-body::-webkit-scrollbar-track { background: transparent; }
+
+.panel-body::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: 4px;
+}
+
+.panel-body::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.35); background-clip: content-box; }
+
+#panel-toggle {
+  width: 100%;
+  padding: 10px 13px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+}
+
+#panel-toggle::after {
+  content: "–";
+  float: right;
+  color: var(--ink-dim);
+}
+
+#panel.collapsed #panel-toggle { border-bottom: 0; }
+#panel.collapsed #panel-toggle::after { content: "+"; }
+#panel.collapsed .panel-body { display: none; }
+
+.panel-body { padding: 4px 13px 13px; }
+
+.group { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.group:last-child { border-bottom: 0; padding-bottom: 2px; }
+
+.group-title {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  margin-bottom: 9px;
+}
+
+.ctl {
+  display: grid;
+  grid-template-columns: 52px 1fr 40px;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 11px;
+}
+
+.ctl-label { color: var(--ink-dim); }
+
+.ctl output {
+  font-family: var(--mono);
+  font-size: 10px;
+  text-align: right;
+  color: var(--ink);
+}
+
+.ctl-check {
+  grid-template-columns: 16px 1fr;
+  cursor: pointer;
+}
+
+.ctl-check .ctl-label { color: var(--ink); }
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  background: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 2px;
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 2px;
+}
+
+input[type="range"]::-moz-range-track {
+  height: 2px;
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 2px;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 11px;
+  height: 11px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 0;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgba(92, 225, 255, 0.35); }
+
+input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+}
+
+input[type="checkbox"]:disabled { opacity: 0.35; cursor: default; }
+.ctl-check:has(input:disabled) .ctl-label { opacity: 0.35; }
+
+input[type="checkbox"]:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 3px;
+  height: 6px;
+  border: solid #04121a;
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(45deg);
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 7px;
+}
+
+.seg {
+  padding: 6px 4px;
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.seg:hover { color: var(--ink); }
+
+.seg.active {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.ctl-select { grid-template-columns: 52px 1fr; }
+
+.ctl-select select {
+  width: 100%;
+  padding: 4px 6px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.ctl-select select option { background: #12161a; }
+
+.note {
+  margin: 8px 0 0;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+
+.btn {
+  width: 100%;
+  margin-top: 10px;
+  padding: 7px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.btn:hover { background: rgba(255, 255, 255, 0.13); }
+
+.btn:disabled { opacity: 0.4; cursor: default; }
+.btn:disabled:hover { background: rgba(255, 255, 255, 0.07); }
+
+.btn-accent {
+  background: rgba(92, 225, 255, 0.16);
+  border-color: rgba(92, 225, 255, 0.4);
+  color: #cdf3ff;
+}
+
+.btn-accent:hover { background: rgba(92, 225, 255, 0.26); }
+
+.btn-small {
+  width: auto;
+  margin-top: 0;
+  padding: 6px 11px;
+  font-size: 10.5px;
+}
+
+/* ---------- cross-section panel ---------- */
+
+#profile-panel {
+  position: fixed;
+  left: 0;
+  /* Stop short of the control column: a full-width drawer would cover the
+     buttons at the bottom of the panel, including this tool's own Clear. */
+  right: 264px;
+  bottom: 0;
+  z-index: 5;
+  border-right: 1px solid var(--line);
+  padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  background: rgba(7, 9, 11, 0.9);
+  border-top: 1px solid var(--line);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+#profile-panel[hidden] { display: none; }
+
+.profile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.profile-head h2 {
+  margin: 0;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.profile-actions { display: flex; gap: 8px; }
+
+/* Vertical pixels are the profile's real resolution limit — 400 ft of relief
+   across 172 px buries anything smaller than a couple of feet — so the chart
+   starts taller and the user can drag it taller still. */
+.profile-chart-wrap {
+  position: relative;
+  height: 240px;
+  min-height: 120px;
+  max-height: 68vh;
+  resize: vertical;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+#profile-chart {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+.profile-stats {
+  margin: 8px 0 0;
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.6;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+
+/* The metadata footer would sit underneath the section panel. */
+body.profiling #meta { display: none; }
+
+/* ---------- elevation legend ---------- */
+
+#legend {
+  position: fixed;
+  right: 16px;
+  bottom: max(74px, calc(env(safe-area-inset-bottom) + 74px));
+  /* Above the control panel (4): the panel grew tall enough (water + the
+     cross-section tool) to reach down into the legend's corner at ordinary
+     window heights, and the panel's own z-index was winning the overlap. */
+  z-index: 5;
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  pointer-events: none;
+}
+
+#legend[hidden] { display: none; }
+
+#legend figcaption {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  margin-bottom: 8px;
+}
+
+.legend-body {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  height: 116px;
+}
+
+.legend-bar {
+  width: 11px;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.legend-ticks {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* ---------- metadata footer ---------- */
+
+#meta {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  pointer-events: none;
+  font-size: 10px;
+  padding: 44px 20px max(16px, env(safe-area-inset-bottom));
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.85) 35%, rgba(0, 0, 0, 0));
+}
+
+#meta dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: 0 0 8px;
+}
+
+#meta dt {
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  margin-bottom: 3px;
+}
+
+#meta dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink);
+}
+
+#meta .hint {
+  margin: 0;
+  color: var(--ink-dim);
+  letter-spacing: 0.05em;
+}
+
+/* ---------- loader ---------- */
+
+#loader {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: #000;
+  transition: opacity 0.55s ease;
+}
+
+#loader.done { opacity: 0; pointer-events: none; }
+
+.loader-inner { width: 220px; text-align: center; }
+
+.loader-title {
+  font-size: 12px;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--ink);
+  margin-bottom: 14px;
+}
+
+.loader-bar {
+  height: 2px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.loader-bar span {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.25s ease;
+}
+
+.loader-status {
+  margin-top: 11px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-dim);
+}
+
+.loader-status.error { color: #ff6b5e; }
+
+@media (max-width: 720px) {
+  #panel { width: 200px; right: 10px; }
+  #panel.collapsed { width: auto; }
+  #titlebar { left: 12px; }
+  #meta { padding-left: 12px; padding-right: 12px; }
+  #meta dl { gap: 4px 14px; }
+  /* Keep the legend clear of the taller wrapped footer. */
+  #legend {
+    right: 10px;
+    bottom: max(112px, calc(env(safe-area-inset-bottom) + 112px));
+    padding: 8px 10px;
+  }
+  .legend-body { height: 84px; }
+  /* No room for a side-by-side layout; the panel wins on z-order instead. */
+  #profile-panel { right: 0; border-right: 0; }
+  #panel { z-index: 6; }
+  body.profiling #legend { bottom: max(272px, calc(env(safe-area-inset-bottom) + 272px)); }
+  .profile-chart-wrap { height: 150px; max-height: 46vh; }
+}
