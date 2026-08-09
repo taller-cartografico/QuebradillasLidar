@@ -396,17 +396,23 @@ input[type="checkbox"]:checked::after {
 
 /* The metadata footer would sit underneath the section panel. */
 body.profiling #meta { display: none; }
+/* Same reason as #meta: the drawer covers the whole width up to the control
+   column, and the legend now lives in that footprint. */
+body.profiling #legend { display: none; }
 
 /* ---------- elevation legend ---------- */
 
 #legend {
   position: fixed;
-  right: 16px;
+  /* Left, not right: the control panel lives in the right-hand column and,
+     with the water and cross-section groups added, now reaches tall enough
+     at ordinary window heights to overlap anything anchored there — raising
+     the legend's z-index only swapped which one won the overlap, not
+     whether it happened. The left edge, above the footer, is never
+     otherwise occupied. */
+  left: 20px;
   bottom: max(74px, calc(env(safe-area-inset-bottom) + 74px));
-  /* Above the control panel (4): the panel grew tall enough (water + the
-     cross-section tool) to reach down into the legend's corner at ordinary
-     window heights, and the panel's own z-index was winning the overlap. */
-  z-index: 5;
+  z-index: 3;
   margin: 0;
   padding: 10px 12px;
   background: var(--panel);
@@ -548,14 +554,13 @@ body.profiling #meta { display: none; }
   #meta dl { gap: 4px 14px; }
   /* Keep the legend clear of the taller wrapped footer. */
   #legend {
-    right: 10px;
+    left: 12px;
     bottom: max(112px, calc(env(safe-area-inset-bottom) + 112px));
     padding: 8px 10px;
   }
   .legend-body { height: 84px; }
-  /* No room for a side-by-side layout; the panel wins on z-order instead. */
+  /* No room for a side-by-side layout with the control column. */
   #profile-panel { right: 0; border-right: 0; }
   #panel { z-index: 6; }
-  body.profiling #legend { bottom: max(272px, calc(env(safe-area-inset-bottom) + 272px)); }
   .profile-chart-wrap { height: 150px; max-height: 46vh; }
 }
