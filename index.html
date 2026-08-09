@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quebradillas — 3D Hillshade</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/three.module.min.js",
+    "three/addons/": "./vendor/three/addons/"
+  }
+}
+</script>
+</head>
+<body>
+
+<canvas id="scene"></canvas>
+
+<div id="loader">
+  <div class="loader-inner">
+    <div class="loader-title">Quebradillas</div>
+    <div class="loader-bar"><span id="loader-fill"></span></div>
+    <div class="loader-status" id="loader-status">loading terrain…</div>
+  </div>
+</div>
+
+<header id="titlebar">
+  <h1>Quebradillas</h1>
+  <p id="subtitle">LiDAR hillshade · 1 ft contours · runoff · parcel</p>
+</header>
+
+<section id="panel" aria-label="View controls">
+  <button id="panel-toggle" type="button" aria-expanded="true">Controls</button>
+
+  <div class="panel-body">
+    <div class="group">
+      <div class="group-title">View</div>
+      <div class="segmented" role="group" aria-label="View mode">
+        <button id="mode-3d" type="button" class="seg active" aria-pressed="true">3D</button>
+        <button id="mode-2d" type="button" class="seg" aria-pressed="false">2D map</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="group-title">Sun</div>
+      <label class="ctl">
+        <span class="ctl-label">Azimuth</span>
+        <input id="azimuth" type="range" min="0" max="360" step="1" value="315">
+        <output id="azimuth-out">315°</output>
+      </label>
+      <label class="ctl">
+        <span class="ctl-label">Altitude</span>
+        <input id="altitude" type="range" min="5" max="89" step="1" value="45">
+        <output id="altitude-out">45°</output>
+      </label>
+    </div>
+
+    <div class="group">
+      <div class="group-title">Terrain</div>
+      <label class="ctl ctl-check">
+        <input id="terrain-on" type="checkbox" checked>
+        <span class="ctl-label">Show hillshade</span>
+      </label>
+      <label class="ctl ctl-check">
+        <input id="tint-on" type="checkbox">
+        <span class="ctl-label">Hypsometric tint</span>
+      </label>
+      <label class="ctl">
+        <span class="ctl-label">Relief</span>
+        <input id="exaggeration" type="range" min="0.5" max="5" step="0.1" value="1.6">
+        <output id="exaggeration-out">1.6×</output>
+      </label>
+      <label class="ctl">
+        <span class="ctl-label">Contrast</span>
+        <input id="contrast" type="range" min="0.4" max="2.2" step="0.05" value="1">
+        <output id="contrast-out">1.00</output>
+      </label>
+    </div>
+
+    <div class="group">
+      <div class="group-title">Contours</div>
+      <label class="ctl ctl-check">
+        <input id="contours-on" type="checkbox" checked>
+        <span class="ctl-label">Show contours</span>
+      </label>
+      <label class="ctl ctl-select">
+        <span class="ctl-label">Interval</span>
+        <select id="contour-detail">
+          <option value="auto" selected>Auto by zoom</option>
+          <option value="1">1 ft — all</option>
+          <option value="10">10 ft</option>
+          <option value="50">50 ft</option>
+        </select>
+      </label>
+      <p class="note" id="contour-note">—</p>
+    </div>
+
+    <div class="group">
+      <div class="group-title">Water</div>
+      <label class="ctl ctl-check">
+        <input id="water-on" type="checkbox" checked>
+        <span class="ctl-label">Show runoff</span>
+      </label>
+      <label class="ctl ctl-select">
+        <span class="ctl-label">Channels</span>
+        <select id="water-detail">
+          <option value="1000" selected>All · 0.1 ha+</option>
+          <option value="10000">1 ha+</option>
+          <option value="100000">10 ha+ · trunk</option>
+        </select>
+      </label>
+      <p class="note" id="water-note">—</p>
+    </div>
+
+    <div class="group">
+      <div class="group-title">Boundary</div>
+      <label class="ctl ctl-check">
+        <input id="boundary-on" type="checkbox" checked>
+        <span class="ctl-label">Show outline</span>
+      </label>
+      <label class="ctl ctl-check">
+        <input id="boundary-xray" type="checkbox" checked>
+        <span class="ctl-label">Ghost when hidden</span>
+      </label>
+      <label class="ctl">
+        <span class="ctl-label">Width</span>
+        <input id="boundary-width" type="range" min="1" max="6" step="0.5" value="2.5">
+        <output id="boundary-width-out">2.5</output>
+      </label>
+    </div>
+
+    <div class="group">
+      <div class="group-title">Cross-section</div>
+      <button id="profile-start" class="btn btn-accent" type="button">Draw section</button>
+      <button id="profile-clear" class="btn" type="button">Clear</button>
+      <p class="note" id="profile-hint"></p>
+    </div>
+
+    <div class="group">
+      <label class="ctl ctl-check">
+        <input id="spin" type="checkbox">
+        <span class="ctl-label">Auto-rotate</span>
+      </label>
+      <button id="reset" class="btn" type="button">Reset view</button>
+    </div>
+  </div>
+</section>
+
+<figure id="legend" hidden>
+  <figcaption>Elevation (ft)</figcaption>
+  <div class="legend-body">
+    <div class="legend-bar" id="legend-bar"></div>
+    <div class="legend-ticks">
+      <span id="legend-max">—</span>
+      <span id="legend-mid">—</span>
+      <span id="legend-min">—</span>
+    </div>
+  </div>
+</figure>
+
+<section id="profile-panel" aria-label="Terrain cross-section" hidden>
+  <header class="profile-head">
+    <h2>Cross-section</h2>
+    <div class="profile-actions">
+      <button id="profile-export-png" class="btn btn-small" type="button" disabled>Download PNG</button>
+      <button id="profile-export-csv" class="btn btn-small" type="button" disabled>Download CSV</button>
+    </div>
+  </header>
+  <div class="profile-chart-wrap" id="profile-chart-wrap" title="drag the corner to make the chart taller">
+    <canvas id="profile-chart"></canvas>
+  </div>
+  <p class="profile-stats" id="profile-stats"></p>
+</section>
+
+<footer id="meta">
+  <dl>
+    <div><dt>Extent</dt><dd id="m-extent">—</dd></div>
+    <div><dt>Cell</dt><dd id="m-cell">—</dd></div>
+    <div><dt>Elevation</dt><dd id="m-elev">—</dd></div>
+    <div><dt>Contours</dt><dd id="m-contour">—</dd></div>
+    <div><dt>Parcel</dt><dd id="m-parcel">—</dd></div>
+    <div><dt>CRS</dt><dd id="m-crs">—</dd></div>
+  </dl>
+  <p class="hint">drag to orbit · scroll to zoom · right-drag to pan</p>
+</footer>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
