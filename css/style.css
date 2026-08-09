@@ -241,6 +241,11 @@ input[type="checkbox"]:checked::after {
   transform: rotate(45deg);
 }
 
+/* An author rule always wins a specificity tie against the UA stylesheet's
+   [hidden]{display:none}, so a hidden element that's also given its own
+   display here needs that spelled out — same reason #legend[hidden] exists. */
+.segmented[hidden] { display: none; }
+
 .segmented {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -4,8 +4,9 @@ An interactive viewer built with [three.js](https://threejs.org/) that renders t
 repository's LiDAR DEM as a hillshaded relief model on a black background, with the
 parcel boundary, 1-foot contours and a derived runoff network draped over the
 surface as unfilled line layers. It switches between a 3D perspective view and a
-flat 2D map, and carries a cross-section tool that profiles the terrain along any
-line you draw.
+flat 2D map, carries a cross-section tool that profiles the terrain along any line
+you draw, and can swap the bare-earth terrain for the digital surface model —
+canopy, roofs, structures — over the same footprint.
 
 This is the same viewer built for [`taller-cartografico/ciales`](https://github.com/taller-cartografico/ciales),
 retargeted at a different DEM and a different parcel — see [Porting to a new site](#porting-to-a-new-site)
@@ -13,7 +14,8 @@ for what actually changes between the two.
 
 | Source | Role |
 | --- | --- |
-| `DDEM.tif` | 0.5 m LiDAR DEM, 2731 × 1675 px, NAD83(2011) / Puerto Rico (EPSG:6566), elevations 0.42–129.04 m |
+| `DDEM.tif` | 0.5 m LiDAR DTM (bare earth), 2731 × 1675 px, NAD83(2011) / Puerto Rico (EPSG:6566), elevations 0.42–129.04 m |
+| `DSM_Quebradillas.tif` | 1 m LiDAR DSM (first-return surface), 1000 × 1000 px, same CRS family, elevations 3.68–134.35 m |
 | `Geojson Finca.geojson` | parcel polygon, catastro 008-059-002-40, Quebradillas |
 
 ## Running it
@@ -39,6 +41,7 @@ pip install -r tools/requirements.txt
 python3 tools/prepare_data.py
 python3 tools/prepare_contours.py
 python3 tools/prepare_water.py
+python3 tools/prepare_surface.py
 ```
 
 `prepare_data.py` writes:
@@ -89,6 +92,46 @@ any zoom. The contour layer as a whole toggles with **Show contours**, and turni
 off **Show hillshade** drops the DEM surface entirely, leaving the contours and the
 parcel outline alone on black — a stacked contour model in 3D, a plain contour map
 in 2D.
+
+## Surface model (DTM / DSM)
+
+A **Terrain (DTM) / Surface (DSM)** switch at the top of the Terrain group — present
+only where a DSM exists for the site; nothing appears here in the Ciales build. DTM
+is the bare-earth model everything else in this viewer is built from. DSM is the
+first-return surface: canopy, roofs, structures, whatever the laser actually hit.
+
+`prepare_surface.py` resamples the DSM onto the *exact* grid `terrain.png` already
+uses — same origin, cell size and dimensions as `terrain.json` — via
+`rasterio.warp.reproject` with bilinear resampling. That is the whole trick: once
+the two height sources share a grid, switching between them at render time is
+nothing but swapping which texture `uHeight` points at and which `zMin`/`zRange`
+decode it, with no new geometry, no new UV mapping, and no change to camera framing.
+`uZMid` — the vertical reference the whole scene (camera framing, contours,
+drainage, the boundary) is built around — never moves, so a DSM's canopy correctly
+renders as sitting *above* the DTM ground at its true relative height, rather than
+being re-centred around its own range.
+
+Two things worth knowing about this DSM specifically:
+
+- **It only covers 15% of the DTM's tile.** The DSM is a separate 1 km × 1 km
+  capture at 1 m resolution, and only the part of it directly over the surveyed
+  parcel has real data — the rest of that square is nodata. Toggle to Surface and
+  the wider hillside the DTM shows will discard to black; only the parcel's
+  immediate footprint renders. The panel notes the exact percentage.
+- **Contours, drainage and the boundary stay tied to the DTM always.** They are
+  bare-earth products by definition — a contour line under a tree canopy should
+  still describe the ground, not the top of the tree — so switching to Surface
+  does not re-drape any of them. What you see is the DSM's texture with the DTM's
+  reference lines laid over it at their true bare-earth heights, which is also
+  what makes the comparison useful: gaps between a contour and the surface above it
+  *are* canopy or structure height.
+
+The nodata fill this needed is identical to `prepare_data.py`'s: masked cells are
+grown from their nearest valid neighbours before quantising, not left at elevation
+0. Skipping that step was the first thing that went wrong building this — every
+edge of the DSM's footprint rendered as a near-vertical skirt down to the baseline,
+because the discarded fragments' *vertices* were still displaced to 0 and the
+shader only discards fragments, not the triangles reaching toward them.
 
 ## Runoff / drainage
 
@@ -214,7 +257,8 @@ same frame both prep scripts write into.
 | --- | --- |
 | 3D / 2D map | perspective orbit, or orthographic top-down map |
 | Azimuth / Altitude | sun position driving the hillshade (default 315° / 45°) |
-| Show hillshade | hides the DEM surface, leaving the line layers on black |
+| Terrain (DTM) / Surface (DSM) | which height source drives the hillshade — only shown where a DSM exists |
+| Show hillshade | hides the active surface, leaving the line layers on black |
 | Hypsometric tint | colours the surface by elevation, with a legend |
 | Relief | vertical exaggeration, 0.5×–5× (shading only in 2D) |
 | Contrast | tonal spread of the hillshade |
@@ -241,6 +285,12 @@ GeoJSON spec mandates — common for exports out of a GIS desktop that keep what
 projected CRS the editor was working in. `prepare_data.py` reads the file's own
 `crs` member and reprojects from whatever it names, falling back to CRS84 only when
 that member is absent, so the same script now handles both.
+
+`tools/prepare_surface.py` and the surface-model switch are additive: `js/main.js`
+soft-fetches `data/surface.json` and simply never shows the control if it 404s, so
+a site without a DSM — Ciales, currently — needs no changes at all to stay on the
+Ciales codebase unmodified. Pointing the port at a new DSM is the same shape as the
+DTM/boundary constants: change `DSM` in `prepare_surface.py`.
 
 ## Known limits
 

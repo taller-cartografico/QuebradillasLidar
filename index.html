@@ -60,6 +60,11 @@
 
     <div class="group">
       <div class="group-title">Terrain</div>
+      <div class="segmented" role="group" aria-label="Surface model" id="model-group" hidden>
+        <button id="model-dtm" type="button" class="seg active" aria-pressed="true">Terrain (DTM)</button>
+        <button id="model-dsm" type="button" class="seg" aria-pressed="false">Surface (DSM)</button>
+      </div>
+      <p class="note" id="model-note" hidden></p>
       <label class="ctl ctl-check">
         <input id="terrain-on" type="checkbox" checked>
         <span class="ctl-label">Show hillshade</span>
