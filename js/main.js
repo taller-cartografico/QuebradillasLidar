@@ -16,6 +16,7 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { createProfileTool, createSampler } from './profile.js';
+import { createPdfExportTool } from './pdf-export.js';
 
 // Raw values in, raw values out: the hillshade is authored in display space.
 THREE.ColorManagement.enabled = false;
@@ -110,6 +111,7 @@ const els = {
   contoursOn: document.getElementById('contours-on'),
   contourDetail: document.getElementById('contour-detail'),
   contourNote: document.getElementById('contour-note'),
+  exportPdf: document.getElementById('export-pdf'),
   mode3d: document.getElementById('mode-3d'),
   mode2d: document.getElementById('mode-2d'),
   spin: document.getElementById('spin'),
@@ -973,6 +975,17 @@ async function init() {
   });
   fatMaterials.push(...profile.materials);
   updateLineResolution();
+
+  // --- layered PDF export --------------------------------------------------
+  const pdfExport = createPdfExportTool({
+    renderer, scene, mapCamera, terrain, overlays, boundary, contours, water, uniforms,
+    footprint, meta, contourIndex, contourBuffer, waterIndex, waterBuffer, boundaryData, els,
+    boundaryColor: CONFIG.boundaryColor,
+    contourStyle: CONFIG.contourStyle,
+    waterStyle: CONFIG.waterStyle,
+    hypsometric: CONFIG.hypsometric,
+  });
+  els.exportPdf.addEventListener('click', () => pdfExport.exportPdf(els.exportPdf));
 
   // --- metadata readout -------------------------------------------------
   const crsMatch = /PROJCS\["([^"]+)"/.exec(meta.crs || '');

@@ -10,7 +10,8 @@
 {
   "imports": {
     "three": "./vendor/three/three.module.min.js",
-    "three/addons/": "./vendor/three/addons/"
+    "three/addons/": "./vendor/three/addons/",
+    "pdf-lib": "./vendor/pdf-lib/pdf-lib.esm.min.js"
   }
 }
 </script>
@@ -142,6 +143,12 @@
       <button id="profile-start" class="btn btn-accent" type="button">Draw section</button>
       <button id="profile-clear" class="btn" type="button">Clear</button>
       <p class="note" id="profile-hint"></p>
+    </div>
+
+    <div class="group">
+      <div class="group-title">Export</div>
+      <button id="export-pdf" class="btn btn-accent" type="button">Export layered PDF</button>
+      <p class="note">Map with toggleable water, contour &amp; boundary layers (Acrobat "Layers" panel)</p>
     </div>
 
     <div class="group">

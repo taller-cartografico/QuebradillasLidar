@@ -224,6 +224,34 @@ a ray cast onto the ground plane, which only agrees with what you see when the
 camera looks straight down at flat terrain. Once the section exists you can
 switch back to 3D and it drapes over the relief with everything else.
 
+## PDF export
+
+**Export layered PDF** produces a print-ready, north-up US Letter map with a
+base image (hillshade + hypsometric tint, captured at a fixed high resolution
+regardless of the current camera) and three vector layers — drainage network,
+contours, parcel boundary — each embedded as a genuine PDF **Optional Content
+Group (OCG)**. That is the same mechanism QGIS/ArcGIS "export with layers"
+uses and the one Adobe Acrobat's own Layers panel reads (View → Show/Hide →
+Navigation → Layers): open the file in Acrobat and check or uncheck "Drainage
+network" like any other layer. Nothing about the PDF depends on this site or a
+live connection once it is downloaded.
+
+Each layer's default shown/hidden state in the PDF mirrors its on-screen
+checkbox at the moment of export. The sidebar lists the layers, an elevation
+ramp (the base image always carries hypsometric tint, so the ramp is always
+shown), a scale bar sized to a round number of metres, a north arrow, and a
+footer with source raster, CRS and date.
+
+Built with [pdf-lib](https://pdf-lib.js.org/) (vendored, no bundler) using its
+low-level object API: an `/OCProperties` entry on the document catalog lists
+the OCGs and their default `ON`/`OFF` state, each OCG is registered in the
+page's `/Resources/Properties` dict, and the corresponding content is wrapped
+in `/OC /MC0 BDC … EMC` marked-content operators. This only works because the
+structure is exactly right — get either part wrong and the layers panel
+either does not appear or does nothing, so the technique was verified
+structurally (pikepdf) and visually, including toggling a layer via an
+independent renderer (PyMuPDF), before being wired into the app.
+
 ## How it renders
 
 - The terrain is a `PlaneGeometry` (1024 segments on the long axis) displaced in the
