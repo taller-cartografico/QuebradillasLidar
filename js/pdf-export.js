@@ -293,7 +293,7 @@ export function createPdfExportTool(ctx) {
       }
     });
 
-    // --- sidebar: title, legend, scale bar, north arrow --------------------
+    // --- sidebar: title, legend, elevation ramp, north arrow ---------------
     const sbX = mapArea.x + mapArea.width + 14;
     let cursorY = PAGE_H - MARGIN;
 
@@ -312,28 +312,18 @@ export function createPdfExportTool(ctx) {
     page.drawText('LAYERS', { x: sbX, y: cursorY, size: 9, font: fontBold, color: rgb(0.35, 0.35, 0.35) });
     cursorY -= 16;
     const legendRows = [
-      ['Drainage network', waterStyle.major.color, els.waterOn.checked],
-      ['Contours', contourStyle.major.color, els.contoursOn.checked],
-      ['Parcel boundary', boundaryColor, els.boundaryOn.checked],
+      ['Drainage network', waterStyle.major.color],
+      ['Parcel boundary', boundaryColor],
     ];
-    for (const [label, color, on] of legendRows) {
+    for (const [label, color] of legendRows) {
       page.drawLine({
         start: { x: sbX, y: cursorY + 3 }, end: { x: sbX + 18, y: cursorY + 3 },
         thickness: 2, color: hexToRgb01(color),
       });
       page.drawText(label, { x: sbX + 24, y: cursorY, size: 9.5, font, color: rgb(0.15, 0.15, 0.15) });
-      page.drawText(on ? '(shown)' : '(hidden)', {
-        x: sbX + 24, y: cursorY - 11, size: 7, font, color: rgb(0.55, 0.55, 0.55),
-      });
-      cursorY -= 26;
+      cursorY -= 18;
     }
-    page.drawText('Layers open in Adobe Acrobat\'s Layers panel', {
-      x: sbX, y: cursorY - 2, size: 7.5, font, color: rgb(0.55, 0.55, 0.55),
-    });
-    page.drawText('(View > Show/Hide > Navigation > Layers).', {
-      x: sbX, y: cursorY - 12, size: 7.5, font, color: rgb(0.55, 0.55, 0.55),
-    });
-    cursorY -= 34;
+    cursorY -= 16;
 
     {
       // The base map always bakes in hypsometric tint (see captureBaseMap),
@@ -370,19 +360,6 @@ export function createPdfExportTool(ctx) {
       page.drawText(`${feet(meta.zMin)} ft`, { x: sbX + barW + 6, y: cursorY - barH, size: 8, font });
       cursorY -= barH + 20;
     }
-
-    // Scale bar: a round number of metres that fits comfortably in the sidebar.
-    const sidebarUsableW = SIDEBAR_W - 20;
-    const maxBarMeters = sidebarUsableW / scale;
-    const niceSteps = [5, 10, 20, 25, 50, 100, 150, 200, 250, 500, 1000];
-    const barMeters = niceSteps.filter((v) => v <= maxBarMeters).pop() || niceSteps[0];
-    const barPt = barMeters * scale;
-    page.drawLine({ start: { x: sbX, y: cursorY }, end: { x: sbX + barPt, y: cursorY }, thickness: 1.5, color: rgb(0, 0, 0) });
-    page.drawLine({ start: { x: sbX, y: cursorY }, end: { x: sbX, y: cursorY + 4 }, thickness: 1.5, color: rgb(0, 0, 0) });
-    page.drawLine({ start: { x: sbX + barPt, y: cursorY }, end: { x: sbX + barPt, y: cursorY + 4 }, thickness: 1.5, color: rgb(0, 0, 0) });
-    page.drawText(`0`, { x: sbX - 2, y: cursorY + 7, size: 7, font });
-    page.drawText(`${barMeters} m`, { x: sbX + barPt - 10, y: cursorY + 7, size: 7, font });
-    cursorY -= 30;
 
     // North arrow.
     const naX = sbX + 10;
